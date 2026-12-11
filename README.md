@@ -37,7 +37,8 @@ El CLI acepta `--algorithm ffd|bfd|exact|compare`; `--max-exact-items` ajusta el
 | `src/generator.py` | Instancias enteras reproducibles con semilla. |
 | `src/experiments.py` | Barrido preliminar, repetición de tiempos, verificación y exportación CSV/SVG. |
 | `src/experiments_extended.py` | Barrido ampliado con tres distribuciones y registro del entorno. |
-| `tests/test_algorithms.py` | Catorce pruebas unitarias/de integración con `unittest`; pytest puede descubrirlas. |
+| `src/experiments_final.py` | Experimento definitivo: referencia exacta en instancias pequeñas, escala heurística y exportación CSV/SVG. |
+| `tests/test_algorithms.py`, `tests/test_final_validation.py` | Dieciocho pruebas unitarias, de integración, referencia independiente y escala. |
 | `data/instances/` | Instancias JSON pequeñas y adversas de demostración. |
 | `results/experiments/` | Resultados preliminares del Avance 7. |
 | `docs/` | Guía de avances e informe/bitácora del Avance 7. |
@@ -78,3 +79,18 @@ El primer comando solo muestra el plan. Sustituye la IP y la ruta de la clave pr
 ## Evidencia existente y pendientes
 
 El Avance 7 agrega resultados preliminares reproducibles, análisis frente a complejidad, instrucciones y bitácora. El barrido inicial incluye 18 instancias pequeñas. El barrido ampliado genera 36 instancias con tres distribuciones, tamaños 6, 10, 14 y 18, semillas 42–44, tres repeticiones y un límite de 0.5 segundos por corrida exacta; guarda el entorno, las instancias, los resultados y los tiempos en `results/experiments/resultados_ampliados.csv`. La validación física/AWS y la preparación del informe final siguen pendientes. Ver `docs/AVANCE_7.md` y `docs/BITACORA_AVANCE_7.md`.
+
+## Avances 8, 9 y 10
+
+- `docs/AVANCE_8.md`: modelo matemático, correspondencia explícita con el código e instancia manual reproducible.
+- `docs/AVANCE_9.md`: validación final, técnica Branch and Bound y matriz para las cuatro contribuciones individuales.
+- `docs/AVANCE_10.md`: diseño experimental definitivo, tablas, interpretación y amenazas a la validez.
+
+Reproducir los resultados definitivos desde la raíz:
+
+```powershell
+python -B -m unittest discover -s tests -v
+python -B src/experiments_final.py
+```
+
+La suite pasó con 18 pruebas. El script genera `results/final/raw.csv`, `summary.csv`, `tiempos.svg` y `calidad.svg`; las 270 filas cubren 60 instancias pequeñas con referencia exacta y 45 instancias de escala para FFD/BFD. La transferencia real de archivos a EC2 se documentará cuando exista evidencia de finalización y verificación de los archivos en ambos montajes.

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="330" viewBox="0 0 720 330">
+<rect width="100%" height="100%" fill="white"/>
+<text x="360" y="30" text-anchor="middle" font-family="Arial" font-size="19">Brecha frente al exacto: 60 instancias pequeñas</text>
+<text x="35" y="108" font-family="Arial" font-size="16">FFD</text>
+<rect x="100" y="85" width="472" height="44" fill="#059669"/>
+<rect x="572" y="85" width="8" height="44" fill="#dc2626"/>
+<text x="590" y="105" font-family="Arial" font-size="13">igual: 59</text>
+<text x="590" y="124" font-family="Arial" font-size="13">+1 disco: 1</text>
+<text x="35" y="208" font-family="Arial" font-size="16">BFD</text>
+<rect x="100" y="185" width="472" height="44" fill="#059669"/>
+<rect x="572" y="185" width="8" height="44" fill="#dc2626"/>
+<text x="590" y="205" font-family="Arial" font-size="13">igual: 59</text>
+<text x="590" y="224" font-family="Arial" font-size="13">+1 disco: 1</text>
+<text x="110" y="290" font-family="Arial" font-size="13" fill="#059669">Verde: igual al óptimo</text>
+<text x="370" y="290" font-family="Arial" font-size="13" fill="#dc2626">Rojo: un disco adicional</text>
+</svg>
