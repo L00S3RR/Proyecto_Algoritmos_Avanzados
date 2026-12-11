@@ -1,0 +1,386 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{xurl}
+\usepackage{hyperref}
+\usepackage{tabularx} % PAQUETE AÑADIDO PARA AJUSTAR LA TABLA 2
+\usepackage{ragged2e} % PAQUETE AÑADIDO PARA ALINEACIÓN EN TABLAS
+
+\geometry{margin=2.4cm}
+\setlength{\emergencystretch}{3em}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!70!black,
+    citecolor=blue!60!black
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    backgroundcolor=\color{gray!8},
+    keywordstyle=\color{blue!70!black}\bfseries,
+    commentstyle=\color{green!45!black},
+    stringstyle=\color{red!60!black},
+    showstringspaces=false
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \setlength{\parindent}{0pt} % Elimina la sangría que desplazaba las líneas a la derecha
+    \vspace*{1.5cm} % Añade un poco de espacio en la parte superior
+    
+    % Textos superiores
+    {\large \textsc{Universidad Nacional de San Antonio Abad del Cusco}}\\[0.3cm]
+    {\large \textsc{Facultad de Ingeniería Eléctrica, Electrónica,}}\\[0.1cm]
+    {\large \textsc{Informática y Mecánica}}\\[0.3cm]
+    {\large \textsc{Escuela Profesional de Ingeniería Informática y de}}\\[0.1cm]
+    {\large \textsc{Sistemas}}\\[1cm]
+    
+    % LOGO
+    \includegraphics[width=4.5cm]{escudo_unsaac.png}\\[1.5cm]
+    
+    % Líneas y Título
+    \noindent\rule{\textwidth}{0.5pt}\\[0.4cm]
+    {\Large \textbf{Avances del proyecto del curso}}\\[0.4cm]
+    \noindent\rule{\textwidth}{0.5pt}\\[1cm]
+
+    % Asignatura
+    {\large \textsc{Asignatura:}}\\[0.3cm]
+    {\large Algoritmos Avanzados }\\[0.5cm]
+
+    % Docente
+    {\large \textsc{Docente:}}\\[0.3cm]
+    {\large Ing. Héctor Eduardo Ugarte Rojas}\\[0.5cm]
+    
+    % Integrantes
+    {\large \textsc{Presentado por:}}\\[0.3cm]
+    {\large
+    Renzo Sebastian Quispe Pinares (231907)\\[0.1cm]
+    Jorge Luis Quispe Teves (231816)\\[0.1cm]
+    Nilson Leonel Zuloaga Ccopa (204322)\\[0.1cm]
+    Maricielo Antonieta Zavala Uchupé (225555)\\[1.5cm]
+    }
+    
+    % Fecha y lugar
+    {\large CUSCO -- PERÚ}\\[0.2cm]
+    {\large 2026}
+    
+    \vfill
+\end{titlepage}
+% ============================================================
+% FIN DE CARÁTULA
+% ============================================================
+
+\begin{abstract}
+Este informe documenta la consolidación técnica y cierre experimental del sistema de optimización combinatoria \emph{Bin Packing 1D} aplicado a la asignación de archivos a discos de capacidad homogénea. Se presentan los tres avances finales del proyecto: (i) el \textbf{Avance 8}, que formaliza el modelo matemático y computacional del problema y verifica su correspondencia exacta con los módulos del código fuente mediante instancias reproducibles; (ii) el \textbf{Avance 9}, que expone la batería final de 80 pruebas automatizadas (básicas, límite, adversas, de escala e integración), profundiza en la técnica avanzada central de búsqueda exacta con poda por incumbente y simetría, y registra las contribuciones individuales de cada integrante; y (iii) el \textbf{Avance 10}, que reporta los resultados experimentales definitivos sobre 147 instancias (2\,205 ejecuciones registradas), contrastando las mediciones empíricas frente al análisis asintótico teórico y discutiendo limitaciones y amenazas a la validez.
+\end{abstract}
+
+\newpage
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Avance 8: Consolidación Técnica y Modelo Computacional}
+% ============================================================================
+
+\subsection{Estado integrado del sistema}
+El sistema integra en Python~3.14.4 un flujo completo de validación, resolución exacta y heurística, generación reproducible de instancias, interfaz de línea de comandos (CLI estándar e interactiva) y experimentación automatizada:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \texttt{src/validation.py}: validación estricta de entradas (\texttt{validar\_entrada}) y verificación independiente de factibilidad (\texttt{verificar\_solucion}).
+    \item \texttt{src/algorithms/approximate.py}: heurísticas voraces ordenadas \emph{First Fit Decreasing} (\texttt{first\_fit\_decreasing}) y \emph{Best Fit Decreasing} (\texttt{best\_fit\_decreasing}) con mantenimiento incremental de cargas acumuladas.
+    \item \texttt{src/algorithms/exact.py}: algoritmo exacto (\texttt{bin\_packing\_exacto}) basado en búsqueda en profundidad (\emph{Branch-and-Bound}) con solución inicial incumbente FFD, poda por simetría de cargas y límite temporal configurable.
+    \item \texttt{src/generator.py}: generador pseudoaleatorio local (\texttt{generar\_instancia}) mediante \texttt{random.Random(semilla)} sin alterar el estado global, con tres familias (\texttt{uniforme}, \texttt{pequenos}, \texttt{grandes}).
+    \item \texttt{src/main.py} y \texttt{src/cli.py}: interfaz CLI por argumentos (\texttt{-a ffd|bfd|exacto|todos}, \texttt{-i}, \texttt{--experimentos}) y menú interactivo con barras ASCII de llenado y paginación.
+    \item \texttt{src/experiments.py} y \texttt{scripts/experimentos\_definitivos.py}: protocolos reproducibles de medición con \texttt{perf\_counter\_ns} y \texttt{tracemalloc}, exportación CSV/JSON y generación de gráficos con \texttt{matplotlib}.
+\end{itemize}
+
+\subsection{Modelo matemático y computacional del problema}
+El problema de empaquetamiento unidimensional (\emph{1D Bin Packing Problem}) consiste en asignar un conjunto finito de archivos con tamaños positivos a la menor cantidad posible de discos de capacidad idéntica.
+
+\paragraph{Entradas.}
+\begin{itemize}[leftmargin=1.5em]
+    \item Un entero $n \ge 0$ y una secuencia de tamaños $S = (s_1, s_2, \dots, s_n)$ donde $s_i \in \mathbb{R}$ es finito y $0 < s_i \le C$ para todo $i \in \{1,\dots,n\}$.
+    \item Una capacidad $C \in \mathbb{R}$ finita y estrictamente positiva ($C > 0$).
+\end{itemize}
+
+\paragraph{Salidas.}
+\begin{itemize}[leftmargin=1.5em]
+    \item Una partición ordenada de los $n$ archivos en $k$ discos no vacíos $D_1, D_2, \dots, D_k$ (con $0 \le k \le n$), donde cada $D_j$ es una lista de tamaños de archivos asignados al disco $j$.
+\end{itemize}
+
+\paragraph{Variables de decisión.}
+Sea $m = n$ una cota superior trivial del número de discos necesarios (un disco por archivo):
+\begin{align}
+    x_{i,j} &\in \{0, 1\}, \quad \forall i \in \{1,\dots,n\},\; j \in \{1,\dots,m\}
+    && \text{(1 si el archivo } i \text{ se asigna al disco } j\text{)}, \\
+    y_j &\in \{0, 1\}, \quad \forall j \in \{1,\dots,m\}
+    && \text{(1 si el disco } j \text{ es utilizado)}.
+\end{align}
+
+\paragraph{Función objetivo.}
+Minimizar el número total de discos utilizados:
+\begin{equation}
+    \min Z = \sum_{j=1}^{m} y_j.
+\end{equation}
+
+\paragraph{Restricciones.}
+\begin{align}
+    \sum_{j=1}^{m} x_{i,j} &= 1, && \forall i \in \{1,\dots,n\} \quad \text{(asignación única / partición)}, \label{eq:particion} \\
+    \sum_{i=1}^{n} s_i \, x_{i,j} &\le C \, y_j, && \forall j \in \{1,\dots,m\} \quad \text{(límite de capacidad)}, \label{eq:capacidad} \\
+    \sum_{i=1}^{n} x_{i,j} &\ge y_j, && \forall j \in \{1,\dots,m\} \quad \text{(discos activos no vacíos)}. \label{eq:novacio}
+\end{align}
+
+\paragraph{Supuestos y cota inferior.}
+Se asume que la capacidad y los tamaños están expresados en la misma unidad de medida, que los archivos son indivisibles (sin fragmentación) y que todos los discos son homogéneos de capacidad $C$. Para valores decimales, la aritmética binaria de punto flotante puede introducir errores de redondeo, por lo que el verificador emplea suma compensada (\texttt{math.fsum}) y se recomienda trabajar con unidades enteras cuando sea posible. Una cota inferior teórica inmediata (relajación continua) es:
+\begin{equation}
+    L_1 = \left\lceil \frac{\sum_{i=1}^{n} s_i}{C} \right\rceil \le Z^*.
+\end{equation}
+
+\paragraph{Propiedad de corrección.}
+Una solución $D = [D_1, \dots, D_k]$ es \emph{factible} si y solo si: (1) cada $D_j$ es no vacío, (2) el multiconjunto unión $\biguplus_{j=1}^k D_j$ conserva exactamente las multiplicidades de $S$, y (3) $\sum_{s \in D_j} s \le C$ para todo $j \in \{1,\dots,k\}$. Adicionalmente, \texttt{bin\_packing\_exacto} garantiza \emph{optimalidad} ($k = Z^*$) siempre que termine sin lanzar \texttt{TimeoutError}.
+
+\subsection{Correspondencia entre el modelo y el código}
+La Tabla~\ref{tab:correspondencia} detalla la correspondencia directa entre los elementos formales del modelo y las estructuras del repositorio.
+
+\begin{table}[H]
+\centering
+\caption{Correspondencia entre el modelo matemático y los componentes del código fuente.}
+\label{tab:correspondencia}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Componente del modelo} & \textbf{Módulo / Símbolo} & \textbf{Representación en código} \\ \midrule
+Entradas $(S, C)$ & \texttt{validation.validar\_entrada} & Lista \texttt{archivos} y escalar \texttt{capacidad} \\
+Variables $x_{i,j}$ & \texttt{approximate.py}, \texttt{exact.py} & Lista de listas \texttt{discos[j]} \\
+Carga $\sum_i s_i x_{i,j}$ & \texttt{approximate.py}, \texttt{exact.py} & Arreglo incremental \texttt{cargas[j]} \\
+Restricción~\eqref{eq:particion} (multiplicidad) & \texttt{validation.verificar\_solucion} & \texttt{Counter(items) == Counter(archivos)} \\
+Restricción~\eqref{eq:capacidad} (capacidad) & \texttt{validation.verificar\_solucion} & \texttt{any(fsum(d) > capacidad for d in discos)} \\
+Restricción~\eqref{eq:novacio} (no vacíos) & \texttt{validation.verificar\_solucion} & \texttt{any(not d for d in discos)} \\
+Objetivo $Z = \sum_j y_j$ & \texttt{experiments.ejecutar\_instancia} & \texttt{k = len(solucion)} \\
+Cota inferior $L_1$ & \texttt{experiments.ejecutar\_instancia} & \texttt{math.ceil(math.fsum(archivos)/capacidad)} \\ \bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Comprobación con instancia pequeña reproducible}
+Mediante el script \texttt{scripts/verificar\_modelo.py} (evidencia persistida en \texttt{results/avance8/correspondencia\_modelo.json}), se comprobó la correspondencia sobre dos instancias pequeñas reproducibles:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Instancia \texttt{contraejemplo}}: $C = 10$, $S = [6, 5, 3, 2, 2, 2]$ ($n = 6$, $\sum s_i = 20$, $L_1 = 2$).
+    \begin{itemize}
+        \item \textbf{FFD y BFD}: producen $D = [[6, 3], [5, 2, 2], [2]]$, con cargas $[9.0, 9.0, 2.0]$, vector $y = [1, 1, 1]$ y objetivo $Z = 3$ (brecha de $50\%$ respecto al óptimo).
+        \item \textbf{Exacto}: produce $D^* = [[6, 2, 2], [5, 3, 2]]$, con cargas $[10.0, 10.0]$, vector $y = [1, 1]$ y objetivo $Z^* = 2 = L_1$.
+    \end{itemize}
+    \item \textbf{Instancia \texttt{demostracion}}: $C = 5$, $S = [4, 3, 2.5, 2, 1.5, 1]$ ($n = 6$, $\sum s_i = 14$, $L_1 = 3$). Los tres algoritmos coinciden en $D = [[4, 1], [3, 2], [2.5, 1.5]]$, cargas $[5.0, 5.0, 4.0]$ y $Z = 3 = L_1$.
+\end{enumerate}
+En todos los casos, la reconstrucción explícita de $x_{i,j}$ e $y_j$ en \texttt{scripts/verificar\_modelo.py} verificó las cuatro propiedades (\texttt{particion\_unica}, \texttt{capacidad\_respetada}, \texttt{discos\_no\_vacios} y \texttt{conservacion\_multiplicidades}) como verdaderas.
+
+% ============================================================================
+\section{Avance 9: Validación Final y Dominio Especializado}
+% ============================================================================
+
+\subsection{Ejecución de la batería final de pruebas}
+Se amplió la suite de pruebas con \path{tests/test_validacion_final.py}, alcanzando un total de \textbf{80 pruebas automatizadas aprobadas} en $1.56\text{ s}$ (evidencia JUnit en \path{results/avance9/pruebas_finales.xml}), ejecutadas mediante \texttt{python -m pytest -v --junitxml=results/avance9/pruebas\_finales.xml}:
+
+\begin{table}[H]
+    \centering
+    \caption{Resumen de la batería final de validación (80 pruebas aprobadas).}
+    \label{tab:pruebas_finales}
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\linewidth}{@{}
+        >{\RaggedRight\arraybackslash}p{1.45cm}
+        >{\RaggedRight\arraybackslash}p{3.35cm}
+        >{\centering\arraybackslash}p{0.65cm}
+        >{\RaggedRight\arraybackslash}X
+        @{}}
+        \toprule
+        \textbf{Categoría} & \textbf{Archivo(s)} & \textbf{Casos} & \textbf{Cobertura verificada} \\
+        \midrule
+        Básicos
+        & \path{test_algorithms.py}, \path{test_validacion_final.py}
+        & 9
+        & Comportamiento estándar de FFD, BFD y Exacto; oráculo exhaustivo en 70 instancias pequeñas (\path{test_exacto_con_oraculo}). \\
+        \addlinespace
+        Límite
+        & \path{test_avance7.py}, \path{test_validacion_final.py}
+        & 49
+        & Lista vacía, elemento único, todos iguales a $C$, suma flotante $[0.7, 0.2, 0.1]$ con $C=1.0$, rechazo de \texttt{NaN}, \texttt{inf}, booleanos, negativos y \texttt{timeout <= 0}. \\
+        \addlinespace
+        Adversos
+        & \path{test_avance7.py}, \path{test_validacion_final.py}
+        & 4
+        & Contraejemplo $[6,5,3,2,2,2]$ (brecha $50\%$), interrupción controlada por \texttt{TimeoutError} sin devolver óptimos falsos. \\
+        \addlinespace
+        Escala
+        & \path{test_validacion_final.py}
+        & 5
+        & FFD y BFD verificados en $n=1\,000$ y $n=3\,000$; omisión deliberada de Exacto (\path{omitido_por_tamano}) en $n=50$. \\
+        \addlinespace
+        Integración
+        & \path{test_avance7.py}, \path{test_cli.py}, \path{test_validacion_final.py}
+        & 13
+        & Flujo JSON, protocolo completo de experimentos, argumentos CLI (\texttt{-a ffd/bfd}) y menú interactivo. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Técnica avanzada central: Branch-and-Bound con poda por incumbente y simetría}
+La técnica avanzada central implementada en \path{src/algorithms/exact.py} es la \textbf{búsqueda exacta en profundidad (\emph{Branch-and-Bound}) con cota superior incumbente inicial y eliminación de simetrías}:
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Ordenamiento decreciente previo}: los archivos se ordenan de mayor a menor (\texttt{sorted(archivos, reverse=True)}) para decidir primero la ubicación de los ítems más restrictivos y detectar rápidamente incompatibilidades de capacidad.
+    \item \textbf{Incumbente inicial FFD}: se inicializa \texttt{mejor = first\_fit\_decreasing(orden, capacidad)}, obteniendo desde el inicio una cota superior $U = |\text{mejor}|$ que satisface $U \le \frac{11}{9}Z^* + \frac{6}{9}$ asintóticamente. Cualquier rama parcial con \texttt{len(discos) >= len(mejor)} (o \texttt{len(discos) + 1 < len(mejor)} al abrir un nuevo disco) se poda inmediatamente.
+    \item \textbf{Poda por simetría de cargas (\texttt{vistas})}: en cada nivel recursivo, si dos discos abiertos tienen exactamente la misma carga acumulada (\texttt{cargas[i] in vistas}), colocar el archivo actual en el segundo produce un subproblema isomorfo al del primero, por lo que se omite sin pérdida de optimalidad.
+    \item \textbf{Control estricto de tiempo}: si \texttt{perf\_counter() - inicio >= limite\_segundos}, se lanza \texttt{TimeoutError} para evitar que una solución parcial no certificada se reporte como óptima.
+\end{enumerate}
+
+\paragraph{Demostración de funcionamiento.}
+En la instancia \texttt{contraejemplo} ($S = [6,5,3,2,2,2], C=10$), la heurística FFD entrega una cota inicial $U = 3$. Durante la exploración exacta instrumentada en \path{scripts/verificar_modelo.py}, el árbol visita $11$ nodos con poda por simetría (registrando $8$ podas por incumbente y $2$ podas por simetría, frente a $12$ nodos y $9$ podas por incumbente sin filtro de simetría) y certifica el óptimo $Z^* = 2$. En la instancia \texttt{demostracion}, donde el incumbente FFD ya alcanza $Z^* = L_1 = 3$, la búsqueda visita solo $3$ nodos antes de certificar la optimalidad.
+
+\paragraph{Requisitos, limitaciones y situaciones de aplicación.}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Requisitos}: conjunto finito de tamaños positivos $\le C$, memoria $O(n^2)$ en el peor caso para los conjuntos \texttt{vistas} por nivel recursivo y un límite temporal explícito para instancias medianas.
+    \item \textbf{Limitaciones}: la complejidad temporal en el peor caso sigue siendo combinatoria ($O(n^n)$ como cota conservadora). Sin cota inferior por relajación adicional dentro de la recursión, instancias con muchos ítems pequeños (por ejemplo $n > 20$ en familia \texttt{pequenos}) pueden multiplicar el factor de ramificación.
+    \item \textbf{Situaciones de aplicación}: certificación de optimalidad en lotes pequeños ($n \le 20$) o críticos donde ahorrar un disco/contenedor justifica el costo computacional (empaquetado de contenedores en la nube, asignación de bloques en respaldo físico, corte unidimensional de stock). Para $n$ grande, FFD y BFD son las alternativas operativas recomendadas.
+\end{itemize}
+
+\subsection{Contribuciones técnicas individuales y preguntas de defensa}
+Cada integrante del grupo consolidó una línea técnica específica del repositorio:
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{\texttt{L00S3RR}} — \emph{Contribución}: Arquitectura modular del sistema, integración de algoritmos aproximados y exacto (\path{src/algorithms/}), y protocolo experimental reproducible (\path{src/experiments.py}, \path{scripts/experimentos_definitivos.py}).\\
+    \emph{Pregunta sobre modelamiento}: ¿Por qué es necesario verificar la conservación de multiplicidades además de la suma de capacidades?\\
+    \emph{Respuesta}: Porque comprobar únicamente $\sum_{s \in D_j} s \le C$ y el número total de elementos no impide que un algoritmo duplique un tamaño pequeño y omita otro del mismo peso total; el uso de \texttt{collections.Counter} garantiza que la salida sea una partición exacta del multiconjunto original.
+
+    \item \textbf{\texttt{cbadaBD}} — \emph{Contribución}: Diseño e implementación del generador reproducible de instancias por familias (\path{src/generator.py}) y validación de entradas/salidas (\path{src/validation.py}).\\
+    \emph{Pregunta sobre fundamentos}: ¿Por qué se utiliza una instancia local \texttt{random.Random(semilla)} en lugar de \texttt{random.seed(semilla)} global?\\
+    \emph{Respuesta}: Porque mutar el generador global acopla la generación de datos con el orden de ejecución de las pruebas unitarias u otros módulos, rompiendo la reproducibilidad aislada de cada experimento.
+
+    \item \textbf{\texttt{jorgecpp}} — \emph{Contribución}: Diseño de la interfaz de línea de comandos interactiva y selector de algoritmos FFD/BFD (\path{src/cli.py}, \path{src/main.py}, \path{tests/test_cli.py}).\\
+    \emph{Pregunta sobre especialización}: ¿Cuál es la diferencia estructural entre FFD y BFD al explorar los discos abiertos y cuándo conviene preferir FFD?\\
+    \emph{Respuesta}: Ambos ordenan en $O(n \log n)$ y mantienen cargas acumuladas, pero FFD detiene la búsqueda interna en el primer disco donde cabe el archivo, mientras BFD debe recorrer todos los discos abiertos para elegir el de mayor carga factible. En la práctica, ambos obtienen casi siempre el mismo número de discos, pero FFD es consistentemente más rápido cuando hay muchos discos abiertos.
+\end{enumerate}
+
+% ============================================================================
+\section{Avance 10: Experimentos Definitivos y Discusión Técnica}
+% ============================================================================
+
+\subsection{Diseño experimental definitivo y reproducibilidad}
+El protocolo definitivo se ejecutó mediante \path{scripts/experimentos_definitivos.py}, generando $147$ instancias y $2\,205$ registros persistidos en \path{results/definitivo/metricas.csv}, \path{resumen.csv}, \path{instancias.json}, \path{soluciones.json} y \path{entorno.json}. Los parámetros de reproducción son:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Entorno}: Python~3.14.4 (GCC 15.2.0) sobre \texttt{Linux-7.0.0-44-generic-x86\_64-with-glibc2.43}.
+    \item \textbf{Tamaños ($n$)}: $\{8, 12, 16, 20, 50, 100, 300, 1000, 2000\}$ con capacidad $C = 100$.
+    \item \textbf{Familias}: \texttt{uniforme} ($[1, 100]$), \texttt{pequenos} ($[1, 25]$), \texttt{grandes} ($[51, 100]$) con 5 semillas $\{11, 42, 99, 123, 256\}$, más la familia \texttt{adversaria} (bloques $[60, 50, 30, 20, 20, 20]$) y casos especiales (\texttt{contraejemplo}, \texttt{vacia}, \texttt{decimales}).
+    \item \textbf{Protocolo de medición}: 1 corrida de calentamiento (\emph{warmup}) previa + 5 repeticiones medidas con \texttt{perf\_counter\_ns}; memoria pico Python medida con \texttt{tracemalloc} en corrida separada; \texttt{exact\_max = 20} y \texttt{timeout = 0.5 s}.
+\end{itemize}
+
+\subsection{Resultados experimentales definitivos}
+La Tabla~\ref{tab:resumen_definitivo} sintetiza las medianas de tiempo, dispersión intercuartílica (IQR), memoria pico media, número medio de discos, utilización y brecha respecto al óptimo para tamaños representativos (datos completos en \path{results/definitivo/resumen.csv}).
+
+\begin{table}[H]
+\centering
+\caption{Resultados definitivos representativos por familia, tamaño $n$ y algoritmo (mediana de 5 repeticiones $\times$ 5 semillas en familias aleatorias).}
+\label{tab:resumen_definitivo}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrlrrrrrr@{}}
+\toprule
+\textbf{Familia} & \textbf{$n$} & \textbf{Algoritmo} & \textbf{Mediana (ms)} & \textbf{IQR (ms)} & \textbf{Mem. (KiB)} & \textbf{Discos} & \textbf{Util. (\%)} & \textbf{Brecha (\%)} \\ \midrule
+\texttt{uniforme}   & 20    & FFD    & 0.0120 & 0.0016 & 1.11   & 10.6  & 91.63 & 0.0 \\
+\texttt{uniforme}   & 20    & BFD    & 0.0129 & 0.0010 & 1.30   & 10.6  & 91.63 & 0.0 \\
+\texttt{uniforme}   & 20    & Exacto & 0.0302 & 0.0213 & 8.55   & 10.6  & 91.63 & 0.0 \\
+\texttt{uniforme}   & 1000  & FFD    & 5.8528 & 0.4051 & 73.59  & 506.0 & 98.70 & --- \\
+\texttt{uniforme}   & 1000  & BFD    & 9.1285 & 0.5249 & 73.31  & 506.0 & 98.70 & --- \\
+\texttt{uniforme}   & 2000  & FFD    & 23.7546& 0.6724 & 148.83 & 1013.6& 99.10 & --- \\
+\texttt{uniforme}   & 2000  & BFD    & 36.1250& 1.3599 & 148.11 & 1013.6& 99.10 & --- \\ \midrule
+\texttt{pequenos}   & 20    & Exacto & 0.2283 & 0.2538 & 4.63   & 3.0   & 82.60 & 0.0 \\
+\texttt{pequenos}   & 2000  & FFD    & 7.3078 & 0.3795 & 55.47  & 259.2 & 99.77 & --- \\
+\texttt{pequenos}   & 2000  & BFD    & 7.7820 & 0.3429 & 55.47  & 259.2 & 99.77 & --- \\ \midrule
+\texttt{grandes}    & 20    & Exacto & 0.0360 & 0.0027 & 14.35  & 20.0  & 74.35 & 0.0 \\
+\texttt{grandes}    & 2000  & FFD    & 47.3119& 1.2710 & 172.16 & 2000.0& 75.36 & --- \\
+\texttt{grandes}    & 2000  & BFD    & 47.2719& 1.5303 & 172.19 & 2000.0& 75.36 & --- \\ \midrule
+\texttt{adversaria} & 12    & FFD    & 0.0063 & 0.0006 & 0.53   & 5.0   & 80.00 & 25.0 \\
+\texttt{adversaria} & 12    & BFD    & 0.0061 & 0.0007 & 0.61   & 5.0   & 80.00 & 25.0 \\
+\texttt{adversaria} & 12    & Exacto & 0.0647 & 0.0073 & 4.46   & 4.0   & 100.00& 0.0 \\
+\texttt{adversaria} & 20    & Exacto & 4.8227 & 0.4556 & 8.34   & 8.0   & 88.75 & 0.0 \\
+\texttt{contraejemplo}& 6   & FFD/BFD& 0.0038 & 0.0004 & 0.30   & 3.0   & 66.67 & 50.0 \\
+\texttt{contraejemplo}& 6   & Exacto & 0.0126 & 0.0011 & 2.29   & 2.0   & 100.00& 0.0 \\ \bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Las Figuras~\ref{fig:tiempos}, \ref{fig:calidad} y \ref{fig:memoria} muestran el comportamiento visual reproducible generado por \path{scripts/experimentos_definitivos.py}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{tiempos_definitivo.png}
+    \caption{Escalabilidad temporal en escala log-log para las cuatro familias frente a curvas de referencia $O(n \log n)$ y $O(n^2)$ ancladas en $n=100$ de FFD.}
+    \label{fig:tiempos}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{calidad_definitivo.png}
+    \caption{Izquierda: utilización promedio de discos por familia (FFD/BFD promediados en $n \le 2000$; Exacto en $n \le 20$). Derecha: brecha de optimalidad media en instancias certificadas ($n \le 20$).}
+    \label{fig:calidad}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\textwidth]{memoria_definitivo.png}
+    \caption{Consumo de memoria pico en Python (\texttt{tracemalloc}, en KiB) en función de $n$ en escala log-log.}
+    \label{fig:memoria}
+\end{figure}
+
+\subsection{Comparación de alternativas y contraste con la complejidad teórica}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{FFD vs. BFD}: En todas las instancias aleatorias y adversarias evaluadas, FFD y BFD obtuvieron exactamente el mismo número promedio de discos. Sin embargo, en la familia \texttt{uniforme} para $n=2000$, FFD es un $34.2\%$ más rápido ($23.75\text{ ms}$ frente a $36.13\text{ ms}$ de BFD) porque FFD aplica corte temprano (\texttt{break}) al encontrar el primer disco compatible, mientras que BFD debe inspeccionar los $\approx 1013$ discos abiertos para seleccionar el ajuste más apretado.
+    \item \textbf{Contraste empírico frente a $O(n \log n + n^2)$}: En la Figura~\ref{fig:tiempos} se observa claramente la dependencia estructural respecto al número de discos $k$:
+    \begin{itemize}
+        \item En \texttt{grandes} ($s_i > C/2$), cada archivo requiere un disco exclusivo ($k = n$), por lo que el bucle interno ejecuta $n(n-1)/2$ comparaciones y la curva empírica sigue exactamente la pendiente teórica $O(n^2)$ ($47.3\text{ ms}$ en $n=2000$).
+        \item En \texttt{pequenos} ($s_i \le C/4$), los discos crecen como $k \approx 0.13\,n$ ($259.2$ discos en $n=2000$), reduciendo drásticamente el factor cuadrático a $7.31\text{ ms}$ en FFD, con pendiente intermedia entre $O(n \log n)$ y $O(n^2)$.
+    \end{itemize}
+    \item \textbf{Diferencias entre teoría y medición}:
+    \begin{itemize}
+        \item Para $n \le 20$, las curvas de FFD y BFD aparecen más planas debido al costo fijo del intérprete Python (llamada a \texttt{validar\_entrada}, creación de listas y \texttt{sorted()} implementado en C con \emph{Timsort}), que domina sobre el bucle de colocación.
+        \item En el algoritmo \texttt{Exacto}, aunque la cota teórica conservadora es $O(n^n)$, en \texttt{grandes} ($n=20$) tarda apenas $0.036\text{ ms}$ porque FFD ya alcanza $Z^* = L_1 = 20$ y la poda por incumbente descarta el árbol en un paso; en cambio, en \texttt{adversaria} ($n=20$) sube a $4.82\text{ ms}$ y en \texttt{pequenos} ($n=16, 20$) alcanza $0.25\text{ ms}$ con alta varianza ($\text{IQR} = 0.25\text{ ms}$) al existir muchas combinaciones válidas por disco.
+        \item En la Figura~\ref{fig:calidad} (izquierda), la utilización media aparente de \texttt{Exacto} es menor que la de FFD/BFD en \texttt{uniforme} y \texttt{pequenos} únicamente porque \texttt{Exacto} se evalúa en $n \le 20$ (donde el efecto discreto de pocos ítems reduce el llenado promedio), mientras FFD y BFD incluyen hasta $n = 2000$ (donde la utilización converge hacia $99.1\%$--$99.8\%$).
+    \end{itemize}
+    \item \textbf{Consumo de memoria}: La Figura~\ref{fig:memoria} confirma un crecimiento lineal $O(n)$ en FFD y BFD ($\approx 148\text{ KiB}$ para $n=2000$ en \texttt{uniforme}), mientras \texttt{Exacto} consume un orden de magnitud más ($\approx 8.55\text{ KiB}$ en $n=20$) por los marcos de recursión, copias de listas y conjuntos \texttt{vistas} por nivel.
+\end{enumerate}
+
+\subsection{Limitaciones, variables no controladas y amenazas a la validez}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Limitación de escalabilidad exacta}: La certificación exacta está acotada a $n \le 20$ (\texttt{exact\_max = 20}) y $\text{timeout} = 0.5\text{ s}$, por lo que las brechas de optimalidad en $n \ge 50$ no son observables directamente y quedan acotadas solo frente a la relajación continua $L_1$.
+    \item \textbf{Variables no controladas}: Planificación de procesos del sistema operativo Linux, escalado dinámico de frecuencia del procesador, recolección de basura de Python (\emph{GC}) y localidad de caché L1/L2 durante las mediciones de microsegundos ($n \le 20$).
+    \item \textbf{Amenazas a la validez externa e interna}:
+    \begin{itemize}
+        \item \emph{Validez externa}: Las familias sintéticas uniformes con $C=100$ no representan necesariamente distribuciones reales con colas pesadas o tamaños correlacionados de sistemas de almacenamiento en producción.
+        \item \emph{Validez interna}: Las 5 repeticiones sobre una misma semilla comparten la misma instancia y no constituyen muestras independientes; por ello se usaron 5 semillas distintas y se reportaron mediana e IQR. Asimismo, \texttt{tracemalloc} mide únicamente asignaciones en el heap de Python y no el RSS completo del proceso.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Vinculación con datos y scripts del repositorio}
+\begin{itemize}[leftmargin=1.5em]
+    \item Verificación del modelo (Avance 8): \path{scripts/verificar_modelo.py} $\rightarrow$ \path{results/avance8/correspondencia_modelo.json}.
+    \item Pruebas finales (Avance 9): \path{tests/test_validacion_final.py} $\rightarrow$ \path{results/avance9/pruebas_finales.xml}.
+    \item Experimentos definitivos (Avance 10): \path{scripts/experimentos_definitivos.py} $\rightarrow$ \path{results/definitivo/} (\path{metricas.csv}, \path{resumen.csv}, \path{instancias.json}, \path{soluciones.json}, \path{entorno.json}, \path{tiempos_definitivo.png}, \path{calidad_definitivo.png}, \path{memoria_definitivo.png}).
+\end{itemize}
+
+\end{document}

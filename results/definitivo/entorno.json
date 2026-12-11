@@ -1,0 +1,31 @@
+{
+  "fecha_utc": "2026-12-11T20:50:14.679497+00:00",
+  "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+  "plataforma": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "procesador": "",
+  "tamanos": [
+    8,
+    12,
+    16,
+    20,
+    50,
+    100,
+    300,
+    1000,
+    2000
+  ],
+  "semillas": [
+    11,
+    42,
+    99,
+    123,
+    256
+  ],
+  "repeticiones": 5,
+  "exact_max": 20,
+  "timeout": 0.5,
+  "warmup": true,
+  "total_instancias": 147,
+  "total_registros": 2205,
+  "medicion": "Tiempo con perf_counter_ns tras 1 corrida de calentamiento; memoria pico Python con tracemalloc en corrida separada"
+}
