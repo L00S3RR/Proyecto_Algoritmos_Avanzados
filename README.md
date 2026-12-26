@@ -94,3 +94,22 @@ python -B src/experiments_final.py
 ```
 
 La suite pasó con 18 pruebas. El script genera `results/final/raw.csv`, `summary.csv`, `tiempos.svg` y `calidad.svg`; las 270 filas cubren 60 instancias pequeñas con referencia exacta y 45 instancias de escala para FFD/BFD. La transferencia real de archivos a EC2 se documentará cuando exista evidencia de finalización y verificación de los archivos en ambos montajes.
+
+## Interfaz grafica y configuracion de la API
+
+El tablero `src/dashboard.py` y el modulo de carga `src/api_upload.py` necesitan las credenciales de la API de almacenamiento, que se leen desde `src/api_config.py`. Por seguridad, ese archivo **no se incluye en el repositorio** (esta listado en `.gitignore`) porque contiene la clave privada.
+
+Antes de ejecutar el tablero, crea manualmente el archivo `src/api_config.py` con este contenido:
+
+```python
+API_URL = "https://TU-HOST/api/disks"
+API_KEY = "TU_CLAVE_API"
+```
+
+Reemplaza `TU-HOST` y `TU_CLAVE_API` por los valores reales de tu despliegue. Sin este archivo el tablero y la carga de archivos no podran iniciarse. No compartas ni subas `src/api_config.py` al repositorio.
+
+Para abrir la interfaz:
+
+```powershell
+python src\dashboard.py
+```

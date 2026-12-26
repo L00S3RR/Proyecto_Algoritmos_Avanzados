@@ -1,0 +1,7 @@
+{
+  "disks": [
+    {"name": "Disco 1", "capacity_mib": 100, "used_mib": 55},
+    {"name": "Disco 2", "capacity_mib": 100, "used_mib": 60},
+    {"name": "Disco 3", "capacity_mib": 100, "used_mib": 25}
+  ]
+}

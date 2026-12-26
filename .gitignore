@@ -25,3 +25,5 @@ venv/
 !/docs/AVANCE_8.md
 !/docs/AVANCE_9.md
 !/docs/AVANCE_10.md
+
+src/api_config.py
