@@ -1,27 +1,36 @@
-"""FFD y BFD con cargas acumuladas y exploración lineal."""
-from src.validation import validar_entrada
+"""Algoritmos de aproximacion FFD y BFD para bin packing 1D."""
+from src.validation import normalize_instance
 
-def _decreasing(archivos, capacidad, best):
-    validar_entrada(archivos, capacidad)
-    discos, cargas = [], []
-    for archivo in sorted(archivos, reverse=True):
-        elegido = None
-        for i, carga in enumerate(cargas):
-            if carga + archivo <= capacidad:
-                if elegido is None or carga > cargas[elegido]:
-                    elegido = i
-                if not best:
-                    break
-        if elegido is None:
-            discos.append([archivo])
-            cargas.append(archivo)
+
+def first_fit_decreasing(archivos: list, capacidad: float) -> list:
+    """FFD: ordena de mayor a menor y usa el primer disco con espacio suficiente."""
+    items, cap = normalize_instance(archivos, capacidad)
+    items.sort(key=lambda item: item[1], reverse=True)
+    discos, restantes = [], []
+    for archivo, tamano in items:
+        for i, espacio in enumerate(restantes):
+            if tamano <= espacio:
+                discos[i].append(archivo)
+                restantes[i] -= tamano
+                break
         else:
-            discos[elegido].append(archivo)
-            cargas[elegido] += archivo
+            discos.append([archivo])
+            restantes.append(cap - tamano)
     return discos
 
-def first_fit_decreasing(archivos: list, capacidad: int) -> list:
-    return _decreasing(archivos, capacidad, False)
 
-def best_fit_decreasing(archivos: list, capacidad: int) -> list:
-    return _decreasing(archivos, capacidad, True)
+def best_fit_decreasing(archivos: list, capacidad: float) -> list:
+    """BFD: ordena de mayor a menor y elige el disco que deja menos espacio libre."""
+    items, cap = normalize_instance(archivos, capacidad)
+    items.sort(key=lambda item: item[1], reverse=True)
+    discos, restantes = [], []
+    for archivo, tamano in items:
+        candidatos = [(espacio, i) for i, espacio in enumerate(restantes) if espacio >= tamano]
+        if candidatos:
+            _, i = min(candidatos)
+            discos[i].append(archivo)
+            restantes[i] -= tamano
+        else:
+            discos.append([archivo])
+            restantes.append(cap - tamano)
+    return discos

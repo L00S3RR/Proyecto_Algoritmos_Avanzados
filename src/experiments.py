@@ -1,158 +1,89 @@
-"""Flujo reproducible de experimentos preliminares del Avance 7."""
+"""Corridas preliminares reproducibles para Avance 7."""
 import csv
-import json
-import math
-import platform
 import statistics
-import sys
-import tracemalloc
-from datetime import datetime, timezone
 from pathlib import Path
-from time import perf_counter_ns
-from src.algorithms.approximate import first_fit_decreasing, best_fit_decreasing
+import sys
+from time import perf_counter
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from src.algorithms.approximate import best_fit_decreasing, first_fit_decreasing
 from src.algorithms.exact import bin_packing_exacto
 from src.generator import generar_instancia
-from src.validation import validar_entrada, verificar_solucion
+from src.validation import validate_solution
 
-ALGORITMOS = {'FFD': first_fit_decreasing, 'BFD': best_fit_decreasing, 'Exacto': bin_packing_exacto}
+OUT = ROOT / "results" / "experiments"
+OUT.mkdir(parents=True, exist_ok=True)
+ALGORITHMS = {"FFD": first_fit_decreasing, "BFD": best_fit_decreasing, "Exacto": bin_packing_exacto}
+rows = []
+for n in (6, 8, 10, 12, 14, 16):
+    for seed in (42, 43, 44):
+        items = generar_instancia(n, 100, seed)
+        outputs = {}
+        for name, algorithm in ALGORITHMS.items():
+            samples = []
+            solution = None
+            for _ in range(5):
+                start = perf_counter()
+                solution = algorithm(items, 100)
+                samples.append(perf_counter() - start)
+            valid, message = validate_solution(items, 100, solution)
+            if not valid:
+                raise RuntimeError(f"{name}: {message}")
+            outputs[name] = solution
+            rows.append({"n": n, "seed": seed, "capacity": 100, "algorithm": name,
+                         "bins": len(solution), "waste": len(solution) * 100 - sum(items),
+                         "utilization_pct": round(100 * sum(items) / (len(solution) * 100), 4) if solution else 100.0,
+                         "median_runtime_s_5runs": f"{statistics.median(samples):.9f}",
+                         "valid": valid})
+        optimum = len(outputs["Exacto"])
+        for row in rows[-3:]:
+            row["gap_bins_vs_exact"] = row["bins"] - optimum
 
-def cargar_instancia(ruta):
-    data = json.loads(Path(ruta).read_text(encoding='utf-8'))
-    if not isinstance(data, dict) or 'archivos' not in data or 'capacidad' not in data:
-        raise ValueError('JSON requiere archivos y capacidad.')
-    validar_entrada(data['archivos'], data['capacidad'])
-    return data
+path = OUT / "resultados_avance7.csv"
+with path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+    writer.writeheader(); writer.writerows(rows)
 
-def ejecutar_instancia(data, repeticion=0, exact_max=20, timeout=1.0):
-    archivos, capacidad = data['archivos'], data['capacidad']
-    validar_entrada(archivos, capacidad)
-    filas, soluciones = [], {}
-    for nombre, algoritmo in ALGORITMOS.items():
-        fila = dict(instancia=data.get('id', 'manual'), familia=data.get('familia', 'manual'),
-                    semilla=data.get('semilla', ''), n=len(archivos), capacidad=capacidad,
-                    repeticion=repeticion, algoritmo=nombre, estado='ok', tiempo_ms=None,
-                    memoria_kib=None, discos=None, cota_inferior=math.ceil(math.fsum(archivos)/capacidad),
-                    desperdicio=None, utilizacion=None, brecha_opt_pct=None, verificado=False)
-        if nombre == 'Exacto' and len(archivos) > exact_max:
-            fila['estado'] = 'omitido_por_tamano'
-            filas.append(fila)
-            continue
-        kwargs = {'limite_segundos': timeout} if nombre == 'Exacto' else {}
-        inicio = perf_counter_ns()
-        try:
-            solucion = algoritmo(archivos, capacidad, **kwargs)
-            fila['tiempo_ms'] = (perf_counter_ns() - inicio) / 1e6
-            verificar_solucion(archivos, capacidad, solucion)
-            # La memoria se mide en una ejecución separada, sin contaminar tiempo_ms.
-            tracemalloc.start()
-            try:
-                algoritmo(archivos, capacidad, **kwargs)
-                fila['memoria_kib'] = tracemalloc.get_traced_memory()[1] / 1024
-            except TimeoutError:
-                pass  # La corrida principal sí certificó el óptimo.
-            finally:
-                tracemalloc.stop()
-            k = len(solucion)
-            fila.update(discos=k, desperdicio=k*capacidad-math.fsum(archivos),
-                        utilizacion=math.fsum(archivos)/(k*capacidad) if k else 1.0,
-                        verificado=True)
-            soluciones[nombre] = solucion
-        except TimeoutError:
-            fila.update(estado='limite_de_tiempo', tiempo_ms=(perf_counter_ns()-inicio)/1e6)
-        filas.append(fila)
-    if 'Exacto' in soluciones:
-        opt = len(soluciones['Exacto'])
-        for fila in filas:
-            if fila['estado'] == 'ok':
-                fila['brecha_opt_pct'] = 100*(fila['discos']-opt)/opt if opt else 0.0
-    return filas, soluciones
+# SVG de medianas sobre semillas (tiempo en ms, con eje log para apreciar todas las escalas).
+summary = {}
+for n in (6, 8, 10, 12, 14, 16):
+    for name in ALGORITHMS:
+        values = [float(r["median_runtime_s_5runs"]) * 1000 for r in rows if r["n"] == n and r["algorithm"] == name]
+        summary[(n, name)] = statistics.median(values)
+W, H = 900, 500
+left, top, plotw, ploth = 90, 55, 740, 340
+allv = [max(v, 0.00001) for v in summary.values()]
+lo, hi = min(allv), max(allv)
+import math
+loglo, loghi = math.log10(lo), math.log10(hi)
+def y(v): return top + ploth * (loghi - math.log10(max(v, 0.00001))) / max(loghi-loglo, 1e-9)
+colors = {"FFD":"#2563eb", "BFD":"#059669", "Exacto":"#dc2626"}
+svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
+       '<rect width="100%" height="100%" fill="white"/>',
+       '<text x="450" y="28" text-anchor="middle" font-family="Arial" font-size="20" font-weight="bold">Tiempo mediano por tamaño (escala logarítmica)</text>',
+       f'<path d="M{left} {top}V{top+ploth}H{left+plotw}" fill="none" stroke="#374151"/>']
+for n in (6, 8, 10, 12, 14, 16):
+    x = left + (n-6)/10*plotw
+    svg.append(f'<path d="M{x:.1f} {top+ploth}v6" stroke="#374151"/><text x="{x:.1f}" y="{top+ploth+24}" text-anchor="middle" font-family="Arial" font-size="13">{n}</text>')
+for name, color in colors.items():
+    points=[]
+    for n in (6,8,10,12,14,16):
+        x=left+(n-6)/10*plotw; yy=y(summary[(n,name)]); points.append(f'{x:.1f},{yy:.1f}')
+        svg.append(f'<circle cx="{x:.1f}" cy="{yy:.1f}" r="4" fill="{color}"/>')
+    svg.append(f'<polyline points="{" ".join(points)}" fill="none" stroke="{color}" stroke-width="2.5"/>')
+svg.append(f'<text x="{left+plotw/2}" y="{H-30}" text-anchor="middle" font-family="Arial" font-size="14">Cantidad de archivos (n)</text>')
+svg.append(f'<text transform="translate(25 {top+ploth/2}) rotate(-90)" text-anchor="middle" font-family="Arial" font-size="14">Tiempo mediano (ms, log)</text>')
+for i,(name,color) in enumerate(colors.items()):
+    xx=620+(i%2)*110; yy=470
+    svg.append(f'<line x1="{xx}" y1="{yy}" x2="{xx+20}" y2="{yy}" stroke="{color}" stroke-width="3"/><text x="{xx+26}" y="{yy+5}" font-family="Arial" font-size="12">{name}</text>')
+svg.append('</svg>')
+(OUT / "tiempos_avance7.svg").write_text("\n".join(svg), encoding="utf-8")
 
-def guardar_csv(ruta, filas):
-    if not filas:
-        return
-    with Path(ruta).open('w', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, fieldnames=list(filas[0]))
-        w.writeheader()
-        w.writerows(filas)
-
-def resumir(filas):
-    grupos = {}
-    for fila in filas:
-        grupos.setdefault((fila['familia'], fila['n'], fila['algoritmo']), []).append(fila)
-    resumen = []
-    for (familia, n, algoritmo), grupo in grupos.items():
-        ok = [f for f in grupo if f['estado'] == 'ok']
-        def media(campo):
-            valores = [f[campo] for f in ok if f[campo] is not None]
-            return statistics.mean(valores) if valores else None
-        tiempos = [f['tiempo_ms'] for f in ok]
-        resumen.append(dict(familia=familia, n=n, algoritmo=algoritmo, ejecuciones=len(grupo),
-                            correctas=len(ok), limites=sum(f['estado']=='limite_de_tiempo' for f in grupo),
-                            omitidas=sum(f['estado']=='omitido_por_tamano' for f in grupo),
-                            tiempo_mediana_ms=statistics.median(tiempos) if tiempos else None,
-                            tiempo_min_ms=min(tiempos) if tiempos else None,
-                            tiempo_max_ms=max(tiempos) if tiempos else None,
-                            memoria_media_kib=media('memoria_kib'), discos_media=media('discos'),
-                            utilizacion_media=media('utilizacion'), brecha_media_pct=media('brecha_opt_pct')))
-    return resumen
-
-def graficar(resumen, carpeta):
-    import os
-    import tempfile
-    os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir())/"binpacking-matplotlib"))
-    import matplotlib
-    matplotlib.use('Agg')
-    import matplotlib.pyplot as plt
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.8))
-    for ax, familia in zip(axes, ['uniforme', 'pequenos', 'grandes']):
-        for algoritmo in ALGORITMOS:
-            datos = sorted([r for r in resumen if r['familia']==familia and r['algoritmo']==algoritmo
-                            and r['tiempo_mediana_ms'] is not None], key=lambda r:r['n'])
-            ax.plot([r['n'] for r in datos], [r['tiempo_mediana_ms'] for r in datos], 'o-', label=algoritmo)
-        ax.set(xscale='log', yscale='log', xlabel='Número de archivos', ylabel='Mediana ms', title=familia)
-        ax.grid(alpha=.25)
-    axes[0].legend()
-    fig.tight_layout()
-    fig.savefig(carpeta/'tiempos.png', dpi=170)
-    plt.close(fig)
-    fig, ax = plt.subplots(figsize=(8, 3.5))
-    casos = [r for r in resumen if r['familia']=='contraejemplo']
-    ax.bar([r['algoritmo'] for r in casos], [r['discos_media'] for r in casos], color=['#50789b','#78a39b','#555555'])
-    ax.set(ylabel='Discos', title='Instancia 6 5 3 2 2 2 con capacidad 10', ylim=(0,4))
-    fig.tight_layout()
-    fig.savefig(carpeta/'calidad.png', dpi=170)
-    plt.close(fig)
-
-def ejecutar_experimentos(carpeta='results/avance7', tamanos=(8,12,16,20,100,300,1000),
-                         semillas=(11,42,99), repeticiones=3, exact_max=20, timeout=1.0):
-    if repeticiones < 1 or exact_max < 0 or not math.isfinite(timeout) or timeout <= 0:
-        raise ValueError('Repeticiones, límite exacto o tiempo inválidos.')
-    carpeta = Path(carpeta)
-    carpeta.mkdir(parents=True, exist_ok=True)
-    instancias = []
-    for familia in ('uniforme','pequenos','grandes'):
-        for n in tamanos:
-            for semilla in semillas:
-                instancias.append(dict(id=f'{familia}_{n}_{semilla}', familia=familia, semilla=semilla,
-                                       capacidad=100, archivos=generar_instancia(n,100,semilla,familia)))
-    instancias.extend([dict(id='contraejemplo', familia='contraejemplo', capacidad=10, archivos=[6,5,3,2,2,2]),
-                       dict(id='vacia', familia='vacia', capacidad=10, archivos=[]),
-                       dict(id='decimales', familia='decimales', capacidad=5, archivos=[4,3,2.5,2,1.5,1])])
-    todas, evidencia = [], []
-    for data in instancias:
-        for rep in range(repeticiones):
-            filas, soluciones = ejecutar_instancia(data, rep, exact_max, timeout)
-            todas.extend(filas)
-            if rep == 0:
-                evidencia.append(dict(instancia=data['id'], soluciones=soluciones))
-    resumen = resumir(todas)
-    guardar_csv(carpeta/'metricas.csv', todas)
-    guardar_csv(carpeta/'resumen.csv', resumen)
-    for nombre, contenido in [('instancias.json',instancias), ('soluciones.json',evidencia),
-        ('entorno.json',dict(fecha_utc=datetime.now(timezone.utc).isoformat(), python=sys.version,
-            plataforma=platform.platform(), procesador=platform.processor(), tamanos=list(tamanos),
-            semillas=list(semillas), repeticiones=repeticiones, exact_max=exact_max, timeout=timeout,
-            medicion='Tiempo con perf_counter_ns; memoria pico Python con tracemalloc en corrida separada'))]:
-        (carpeta/nombre).write_text(json.dumps(contenido,ensure_ascii=False,indent=2),encoding='utf-8')
-    graficar(resumen, carpeta)
-    return todas
+print(f"CSV: {path} ({len(rows)} filas)")
+print(f"SVG: {OUT / 'tiempos_avance7.svg'}")
+print("Resumen n, gap promedio FFD/BFD, tiempo mediano (ms):")
+for n in (6,8,10,12,14,16):
+    group = [r for r in rows if r["n"] == n]
+    print(n, *(round(statistics.mean(r["gap_bins_vs_exact"] for r in group if r["algorithm"] == a), 3) for a in ("FFD","BFD")),
+          *(round(summary[(n,a)], 6) for a in ALGORITHMS))
